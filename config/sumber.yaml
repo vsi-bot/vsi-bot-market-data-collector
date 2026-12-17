@@ -1,0 +1,38 @@
+# Konfigurasi market-data-collector. Folder mengikuti spesifikasi "kebutuhan_data_stock_information.json" (v1.0).
+drive:
+  root_id: "1i8x3hwc8KGKNu_j0DqXmCH3i8GL5zuR6"           # _Sistem/Data Stock Information
+  folders:
+    harga_harian: "1CHschysNgUX_twDtdxThe5h9xB6p-Ktg"    # saham_YYYY-MM-DD.csv, indeks_YYYY-MM-DD.csv
+    profil_emiten: "1uIgIXBBrMQndFjU4qVBYkZOfzohrpKcX"   # profil_emiten.csv
+    pemegang_saham: "16O_2lmPXrn1DoY6vs3B4W9_DUq3XUE62"  # kepemilikan_YYYY-MM.csv, free_float_YYYY-MM.csv
+    kurs: "1Rzv1CUkaFdswTkO7mcuQaxwLEXgl0laS"            # jisdor.csv
+    aksi_korporasi: "1OYqXMlFfa9SJmrgW0D37XpWVMD9vJkzR"  # aksi_korporasi.csv
+    logo_emiten: "1-lCwia0Gu2jOzfBAOj41mIcSzCj6jpsj"     # KODE.png
+  subfolder_json: "_JSON"          # salinan JSON tiap file
+  subfolder_asli: "_Asli"          # file asli dari sumber
+  stock_summary: "Stock Summary IDXData"   # Bot A (dibuat otomatis di dalam root)
+  inbox: "_Collector Inbox"                # tempat file hasil bookmarklet diseret
+  sistem: "_Collector"                     # state.json
+  monitoring: "Monitoring Collector"       # Google Sheet (di root)
+
+riwayat:
+  harga_mulai: "2023-12-01"        # 3 tahun (harga, indeks, Stock Summary .DBF, aksi korporasi)
+  jisdor_mulai: "2021-01-01"
+
+bot_a:                              # idxdata3 Stock Summary (.DBF)
+  base: "https://idxdata3.co.id"
+  folder: "/Download_Data/Daily/Stock_Summary/"
+  maks_per_run: 120                 # isi mundur bertahap
+
+bot_d:                              # JISDOR Bank Indonesia
+  page: "https://www.bi.go.id/id/statistik/informasi-kurs/jisdor/default.aspx"
+  perubahan_maks_persen: 5          # perubahan harian > 5% ditandai
+
+validasi:
+  saham_tercatat_maks_ubah_persen: 1
+  jisdor_maks_ubah_persen: 5
+
+watchlist_url: "https://raw.githubusercontent.com/vsi-bot/idx-financial-bot/main/config/watchlist.csv"   # universe (Bot E)
+
+bot_e:                              # kandidat logo (universe = watchlist bot laporan keuangan)
+  emiten_folder_id: "1xc2xOFUVlUf-a8ABchriCwsI1lnhy-lF"            # ID folder "Emiten" bot laporan keuangan (juga diisi di READ_IDS jembatan)
