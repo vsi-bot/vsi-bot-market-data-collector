@@ -20,6 +20,12 @@ def build(s: dict, inbox_pending: int) -> tuple[str, str]:
     left = monitor.backfill_left(s, "harga")
     if left:
         todo.append(f"↩️ idx.co.id → **Isi mundur** (sisa {left} hari kerja, ±60 per klik)")
+    ms = monitor.missing_days(s, "stock_summary")
+    if ms:
+        todo.append(f"📦 **idxdata3.co.id → Update (10 hari)**: Stock Summary belum ada {', '.join(ms[:6])}")
+    ls = monitor.backfill_left(s, "stock_summary")
+    if ls:
+        todo.append(f"↩️ idxdata3.co.id → **Isi mundur** (sisa {ls} hari kerja, 60 per klik)")
     prof = s["profil"].get("ditulis") or {}
     if not prof or prof.get("lengkap_en", 0) < prof.get("rows", 1):
         todo.append(f"🏷️ idx.co.id → **Profil** (detail Inggris lengkap {prof.get('lengkap_en', 0)}/{prof.get('rows', '?')})")
@@ -45,8 +51,7 @@ def build(s: dict, inbox_pending: int) -> tuple[str, str]:
         lines.append(f"📥 {inbox_pending} file masih menunggu di `_Collector Inbox` (diproses otomatis tiap ±10 menit).")
     # bot otomatis
     j = s["jisdor"].get("last_date", "-")
-    lines.append(f"💱 JISDOR terakhir: {j}  •  📦 Stock Summary .DBF terakhir: "
-                 f"{monitor._last(s['stock_summary']) or '-'} (isi mundur sisa {monitor.backfill_left(s, 'stock_summary')})")
+    lines.append(f"💱 JISDOR terakhir (otomatis): {j}")
     recent_fail = [r for r in s["runs"][-40:] if r["status"] == "gagal" and r["waktu"][:10] >= (today - timedelta(days=1)).isoformat()]
     if recent_fail:
         level = "warn"

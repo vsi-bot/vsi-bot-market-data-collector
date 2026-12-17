@@ -19,10 +19,6 @@ riwayat:
   harga_mulai: "2023-12-01"        # 3 tahun (harga, indeks, Stock Summary .DBF, aksi korporasi)
   jisdor_mulai: "2021-01-01"
 
-bot_a:                              # idxdata3 Stock Summary (.DBF)
-  base: "https://idxdata3.co.id"
-  folder: "/Download_Data/Daily/Stock_Summary/"
-  maks_per_run: 120                 # isi mundur bertahap
 
 bot_d:                              # JISDOR Bank Indonesia
   page: "https://www.bi.go.id/id/statistik/informasi-kurs/jisdor/default.aspx"

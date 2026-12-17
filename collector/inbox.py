@@ -13,11 +13,13 @@ import sys
 from collector import config as cfg
 from collector import discord, monitor, state as st
 from collector.drive import get_drive
-from collector.sources import harga, idx_web, transparansi
+import base64
+
+from collector.sources import harga, idx_web, idxdata3, transparansi
 from collector.store import Writer
 from datetime import date
 
-ORDER = {"notasi": 0, "profil_list": 1}
+ORDER = {"notasi": 0, "profil_list": 1, "saham": 2, "stock_summary": 3}   # harga B dulu, baru cadangan A
 
 
 def load_bundle(data: bytes) -> dict:
@@ -30,7 +32,7 @@ def load_bundle(data: bytes) -> dict:
 
 
 def process_bundle(drive, w: Writer, s: dict, b: dict) -> dict:
-    hasil = {"saham": 0, "indeks": 0, "profil": 0, "aksi": 0, "free_float": 0, "kepemilikan": 0, "notasi": 0,
+    hasil = {"stock_summary": 0, "saham": 0, "indeks": 0, "profil": 0, "aksi": 0, "free_float": 0, "kepemilikan": 0, "notasi": 0,
              "libur": 0}
     touched_profil = touched_aksi = False
     saham_dates = set()
@@ -40,7 +42,17 @@ def process_bundle(drive, w: Writer, s: dict, b: dict) -> dict:
         if it.get("error"):
             st.masalah(s, j or "?", it.get("tanggal") or it.get("kode") or "", f"bookmarklet: {it['error']}")
             continue
-        if j == "saham":
+        if j == "stock_summary":
+            d = date.fromisoformat(it["tanggal"])
+            try:
+                idxdata3.ingest_zip(w, s, d, it["nama"], base64.b64decode(it["b64"]))
+                hasil["stock_summary"] += 1
+            except Exception as e:
+                s["stock_summary"][it["tanggal"]] = {"status": "gagal", "catatan": str(e)[:200]}
+                st.masalah(s, "stock_summary", it["tanggal"], str(e))
+        elif j == "stock_summary_libur":
+            s["stock_summary"][it["tanggal"]] = {"status": "libur"}
+        elif j == "saham":
             d = date.fromisoformat(it["tanggal"])
             r = harga.write_b(w, s, d, it["data"], harga.dumps(it["data"]))
             hasil["saham" if r == "ok" else "libur"] += 1

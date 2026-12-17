@@ -1,4 +1,5 @@
-"""Tes akses dari runner GitHub: idxdata3 (Bot A), Bank Indonesia (Bot D), jembatan Drive. Tidak menulis data."""
+"""Tes akses dari runner GitHub: Bank Indonesia (Bot D) dan jembatan Drive. Tidak menulis data.
+(idxdata3 menolak server GitHub, HTTP 403 pada 17 Des 2026 -> Bot A lewat bookmarklet.)"""
 import sys
 
 import requests
@@ -17,20 +18,6 @@ def cek(nama, fn):
         hasil.append(f"⛔ {nama}: {e}")
 
 
-def idxdata3():
-    from collector.sources import idxdata3 as a
-    s = requests.Session(); s.headers.update(UA)
-    lst = s.get(f"{cfg.CFG['bot_a']['base']}/index.php?directory=.{cfg.CFG['bot_a']['folder']}", timeout=60).status_code
-    files = a.listing(s)
-    for d in sorted(files, reverse=True)[:6]:
-        r = s.get(f"{cfg.CFG['bot_a']['base']}{cfg.CFG['bot_a']['folder']}{files[d]}", timeout=60)
-        if r.status_code == 200 and r.content[:2] == b"PK":
-            recs = a.read_dbf(a.unzip_dbf(r.content))
-            return f"daftar folder HTTP {lst}; file langsung OK: {files[d]} ({len(recs)} baris)"
-        last = r.status_code
-    raise RuntimeError(f"daftar folder HTTP {lst}; file zip langsung HTTP {last}")
-
-
 def bi():
     from collector.sources import jisdor
     from datetime import date, timedelta
@@ -45,7 +32,6 @@ def bridge():
     return f"root ok, folder baca {p.get('read_roots')}; isi root: {len(d.list(cfg.DRIVE['root_id']))} item"
 
 
-cek("idxdata3.co.id", idxdata3)
 cek("Bank Indonesia JISDOR", bi)
 cek("Jembatan Drive", bridge)
 print("\n".join(hasil))

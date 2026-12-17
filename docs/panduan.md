@@ -5,7 +5,7 @@ Setiap dataset disimpan dalam tiga bentuk: CSV sesuai spesifikasi di folder utam
 
 | Bot | Sumber | Hasil | Cara jalan |
 |---|---|---|---|
-| A | idxdata3.co.id (Stock Summary .DBF) | `Stock Summary IDXData/ss_YYYY-MM-DD.csv`, juga cadangan `saham_…csv` | Otomatis 17.17 WIB + isi mundur 22.47 WIB |
+| A | idxdata3.co.id (Stock Summary .DBF) | `Stock Summary IDXData/ss_YYYY-MM-DD.csv`, juga cadangan `saham_…csv` | Bookmarklet → `_Collector Inbox` (idxdata3 menolak server GitHub, HTTP 403) |
 | B | idx.co.id | `saham_`, `indeks_`, `profil_emiten.csv`, `aksi_korporasi.csv` | Bookmarklet → `_Collector Inbox` |
 | C | transparency.idx.co.id | `free_float_YYYY-MM.csv`, `kepemilikan_YYYY-MM.csv`, notasi khusus | Bookmarklet → `_Collector Inbox` |
 | D | Bank Indonesia | `Kurs/jisdor.csv` (sejak 2021-01-01) | Otomatis 17.03 WIB (dicoba lagi 19.03) |
@@ -49,8 +49,7 @@ Buka repo → **Settings → Secrets and variables → Actions → New repositor
 
 ### 4. Uji
 Buka tab **Actions** → **Tes akses sumber & jembatan** → **Run workflow**. Hasilnya muncul di Discord:
-- ✅ idxdata3, ✅ Bank Indonesia, ✅ Jembatan: semua jalur otomatis berfungsi.
-- ⛔ idxdata3 / BI: situs memblokir server GitHub. Bot D/A tetap bisa diganti ke jalur bookmarklet (kabari Claude).
+- ✅ Bank Indonesia dan ✅ Jembatan: jalur otomatis berfungsi. (BI sudah terbukti bisa diakses dari GitHub pada 17 Des 2026; idxdata3 tidak, jadi Bot A lewat bookmarklet.)
 
 Lalu jalankan **Bot D - JISDOR** (Run workflow). Hasilnya `Kurs/jisdor.csv` berisi sekitar 1.440 baris sejak 4 Jan 2021.
 
@@ -70,6 +69,10 @@ Lalu jalankan **Bot D - JISDOR** (Run workflow). Hasilnya `Kurs/jisdor.csv` beri
 - **Profil (200)**: semua emiten plus detail berbahasa Inggris (sektor). Klik 5 kali untuk awal, lalu otomatis diulang tiap 90 hari.
 - **Aksi korporasi**: seminggu sekali.
 - **Tanggal tertentu**: untuk tanggal yang disebut "kurang" di Monitoring.
+
+**Di https://idxdata3.co.id/index.php?directory=./Download_Data/Daily/Stock_Summary/**:
+- **Update (10 hari)**: Stock Summary .DBF hari kerja yang belum diambil (hari ini setelah 17.00 WIB).
+- **Isi mundur (60)**: riwayat sejak Des 2023, 60 tanggal per klik (sekitar 6 MB). Klik sekitar 13 kali sampai habis.
 
 **Di https://transparency.idx.co.id**:
 - **Notasi khusus**: tiap hari setelah 16.00 (mengisi kolom `status`/`notasi` harga hari itu).

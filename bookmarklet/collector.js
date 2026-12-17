@@ -4,8 +4,8 @@
 (async () => {
 const VER = 'mdc-1';
 const H = location.hostname;
-const IDX = H === 'www.idx.co.id', TR = H === 'transparency.idx.co.id';
-if (!IDX && !TR) { alert('Buka www.idx.co.id atau transparency.idx.co.id dulu, lalu klik bookmark ini lagi.'); return; }
+const IDX = H === 'www.idx.co.id', TR = H === 'transparency.idx.co.id', SS = /(^|\.)idxdata3\.co\.id$/.test(H);
+if (!IDX && !TR && !SS) { alert('Buka www.idx.co.id, transparency.idx.co.id, atau idxdata3.co.id dulu, lalu klik bookmark ini lagi.'); return; }
 const START = '2023-12-01';
 const LS = k => { try { return JSON.parse(localStorage.getItem('mdc_' + k) || '{}'); } catch (e) { return {}; } };
 const SAVE = (k, v) => { try { localStorage.setItem('mdc_' + k, JSON.stringify(v)); } catch (e) {} };
@@ -18,7 +18,7 @@ document.getElementById('mdc-panel')?.remove();
 const P = document.createElement('div');
 P.id = 'mdc-panel';
 P.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;width:380px;background:#fff;border:2px solid #C00000;border-radius:8px;font:13px/1.4 Arial,sans-serif;color:#222;box-shadow:0 4px 18px rgba(0,0,0,.25)';
-P.innerHTML = '<div style="background:#C00000;color:#fff;padding:8px 10px;font-weight:bold">Market Data Collector — ' + (IDX ? 'idx.co.id (Bot B)' : 'Transparansi (Bot C)') +
+P.innerHTML = '<div style="background:#C00000;color:#fff;padding:8px 10px;font-weight:bold">Market Data Collector — ' + (IDX ? 'idx.co.id (Bot B)' : TR ? 'Transparansi (Bot C)' : 'idxdata3 Stock Summary (Bot A)') +
   '<span id="mdc-x" style="float:right;cursor:pointer">✕</span></div><div id="mdc-b" style="padding:8px;display:flex;flex-wrap:wrap;gap:6px"></div>' +
   '<div id="mdc-log" style="padding:6px 10px;max-height:260px;overflow:auto;border-top:1px solid #eee;white-space:pre-wrap;font-size:12px"></div>';
 document.body.appendChild(P);
@@ -182,5 +182,45 @@ if (TR) {
   }, 'Daftar notasi khusus hari ini (mengisi kolom status/notasi harga hari ini)');
   btn('Reset catatan', () => { if (confirm('Hapus catatan periode kepemilikan yang sudah diambil?')) { SAVE('investors', {}); log('Catatan dihapus.'); } });
   log('Klik "Bulanan" sekali sebulan (setelah data akhir bulan terbit), "Notasi khusus" tiap hari setelah 16.00.');
+}
+if (SS) {
+  const DIR = '/Download_Data/Daily/Stock_Summary/';
+  async function daftar() {
+    const r = await fetch('/index.php?directory=.' + DIR, { credentials: 'include' });
+    if (!r.ok) throw new Error('Daftar folder HTTP ' + r.status);
+    const map = {}, re = /SS(\d{2})(\d{2})(\d{2})\.zip/gi; let m; const t = await r.text();
+    while ((m = re.exec(t))) map['20' + m[1] + '-' + m[2] + '-' + m[3]] = m[0];
+    return map;
+  }
+  async function ambil(dates, files, label) {
+    const done = LS('ss'), items = [], libur = [];
+    for (const d of dates) {
+      if (stop) break;
+      if (!files[d]) { libur.push(d); items.push({ jenis: 'stock_summary_libur', tanggal: d }); continue; }
+      try {
+        const r = await fetch(DIR + files[d], { credentials: 'include' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const buf = new Uint8Array(await r.arrayBuffer()); let s = '';
+        for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
+        items.push({ jenis: 'stock_summary', tanggal: d, nama: files[d], b64: btoa(s) });
+        log(d + ': ' + files[d] + ' (' + Math.round(buf.length / 1024) + ' KB)');
+      } catch (e) { log(d + ': gagal (' + (e.message || e) + ')'); }
+      await sleep(300);
+    }
+    if (libur.length) log('Tanpa file (libur bursa): ' + libur.join(', '));
+    if (await saveBundle(items, label)) { items.forEach(i => done[i.tanggal] = 1); SAVE('ss', done); }
+  }
+  btn('Update (10 hari)', async () => {
+    const files = await daftar(), done = LS('ss');
+    const ds = weekdays(iso(new Date(Date.now() - 14 * 864e5)), todayLimit()).filter(d => d >= START && !done[d]);
+    log('Tanggal: ' + (ds.join(', ') || '-')); await ambil(ds, files, 'ss_harian');
+  }, 'Stock Summary hari kerja terakhir yang belum diambil (hari ini setelah 17.00 WIB)');
+  btn('Isi mundur (60)', async () => {
+    const files = await daftar(), done = LS('ss');
+    const ds = weekdays(START, todayLimit()).filter(d => !done[d]).slice(0, 60);
+    log('Isi mundur ' + ds.length + ' tanggal (terbaru dulu)…'); await ambil(ds, files, 'ss_mundur');
+  }, 'Riwayat Stock Summary sejak Des 2023, 60 tanggal per klik');
+  btn('Reset catatan', () => { if (confirm('Hapus catatan Stock Summary yang sudah diambil di browser ini?')) { SAVE('ss', {}); log('Catatan dihapus.'); } });
+  const dn = Object.keys(LS('ss')).length, tot = weekdays(START, todayLimit()).length;
+  log('Catatan browser ini: ' + dn + '/' + tot + ' tanggal sudah diambil sejak ' + START + '.');
 }
 })();
