@@ -84,6 +84,11 @@ class BridgeDrive:
     def sheet_read(self, parent_id: str, name: str, tab: str):
         return self._call("sheet_read", parent_id=parent_id, name=name, tab=tab)
 
+    def sheet_upsert(self, parent_id: str, name: str, tab: str, key: str, header: list, rows: list[dict],
+                     images: list[dict] | None = None, layout: dict | None = None) -> dict:
+        return self._call("sheet_upsert", parent_id=parent_id, name=name, tab=tab, key=key, header=header,
+                          rows=rows, images=images or [], layout=layout or {})
+
 
 class LocalDrive:
     """Pengganti Drive untuk uji offline: setiap ID folder = subfolder lokal; nama file = nama file."""
@@ -165,6 +170,35 @@ class LocalDrive:
     def sheet_read(self, parent_id, name, tab):
         p = self._p(parent_id) / f"{name}.json"
         return json.loads(p.read_text()).get(tab) if p.exists() else None
+
+    def sheet_upsert(self, parent_id, name, tab, key, header, rows, images=None, layout=None):
+        p = self._p(parent_id) / f"{name}.json"
+        book = json.loads(p.read_text()) if p.exists() else {}
+        grid = book.get(tab) or []
+        keep = {}
+        if not grid or grid[0][:len(header)] != header:              # tata letak baru: isian dropdown dipertahankan
+            dd = (layout or {}).get("dropdown", {}).get("column")
+            if grid and dd in grid[0] and key in grid[0]:
+                ci, ki = grid[0].index(dd), grid[0].index(key)
+                keep = {r[ki]: r[ci] for r in grid[1:] if r[ci] != ""}
+            grid = [list(header)]
+            rows = [{**({dd: keep[r[key]]} if r[key] in keep else {}), **r} for r in rows]
+        ki = header.index(key)
+        at = {r[ki]: i for i, r in enumerate(grid) if i}
+        for r in rows:
+            if r[key] not in at:
+                grid.append([""] * len(header))
+                at[r[key]] = len(grid) - 1
+                grid[at[r[key]]][ki] = r[key]
+            for c, v in r.items():
+                if c in header and c != key:
+                    grid[at[r[key]]][header.index(c)] = v
+        for im in images or []:
+            if im["key"] in at and im["column"] in header:
+                grid[at[im["key"]]][header.index(im["column"])] = "[gambar]" if im.get("b64") else ""
+        book[tab] = grid
+        p.write_text(json.dumps(book, ensure_ascii=False, indent=1))
+        return {"id": str(p.relative_to(self.root)), "rows": len(grid) - 1}
 
 
 def get_drive():

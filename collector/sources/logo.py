@@ -4,13 +4,14 @@ Sumber kandidat HANYA dokumen kita sendiri di Drive: folder Emiten/KODE/Dokumen 
 keuangan. Urutan: annual report terbaru, lalu paparan publik/presentasi. Gambar di halaman-halaman awal diambil,
 diubah ke PNG dengan latar putih dibuat transparan, disimpan sebagai k1/k2/k3.
 Semua kandidat disimpan di "Logo Emiten/_Kandidat". Spreadsheet "Pilih Logo Emiten" (di folder Logo Emiten):
-isi kolom `pilih` dengan k1 / k2 / k3 -> collector menyalinnya menjadi "Logo Emiten/KODE.png".
+pilih k1 / k2 / k3 / tidak ada di kolom `pilih` (dropdown); gambar kandidat tampil langsung di sel -> collector menyalinnya menjadi "Logo Emiten/KODE.png".
 """
 from __future__ import annotations
 
 import base64
 import csv
 import io
+import json
 import re
 import sys
 
@@ -116,24 +117,77 @@ def source_docs(drive, emiten_root: str, kode: str) -> list[dict]:
     return ar[:1] + lain[:2]
 
 
-def sheet_rows(drive, s: dict, uni) -> list[list]:
-    kand = drive.folder(KAND, parent_id=cfg.FOLDERS["logo_emiten"])
-    links = {f["name"]: f.get("link") for f in drive.list(kand) if not f.get("is_folder")}
-    rows = [["kode", "nama", "kandidat_k1", "ukuran_k1", "kandidat_k2", "ukuran_k2", "kandidat_k3", "ukuran_k3",
-             "pilih", "terpasang", "catatan"]]
-    hl = lambda n, label: f'=HYPERLINK("{links[n]}","{label}")' if links.get(n) else ""
+LAYOUT_VER = 2
+HEADER = ["kode", "nama", "k1", "k2", "k3", "pilih", "terpasang", "ukuran (lebar x tinggi px)", "sumber dokumen"]
+PILIHAN = ["k1", "k2", "k3", "tidak ada"]
+LAYOUT = {"row_height": 92, "col_widths": {"kode": 70, "nama": 230, "k1": 210, "k2": 210, "k3": 210, "pilih": 90,
+                                           "terpasang": 130, "ukuran (lebar x tinggi px)": 170, "sumber dokumen": 320},
+          "dropdown": {"column": "pilih", "values": PILIHAN}, "done_column": "terpasang",
+          "wrap": ["nama", "ukuran (lebar x tinggi px)", "sumber dokumen"]}
+
+
+def thumb(png: bytes, max_w=240, max_h=110) -> str:
+    """Gambar kecil untuk ditampilkan di sel spreadsheet (PNG, base64)."""
+    from PIL import Image
+    im = Image.open(io.BytesIO(png)).convert("RGBA")
+    im.thumbnail((max_w, max_h))
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def row_for(s: dict, k: str, nama: str) -> dict:
+    kd = (s["logo"].get("kandidat") or {}).get(k) or {}
+    dis = (s["logo"].get("disalin") or {}).get(k)
+    ukuran = "; ".join(f"{c}: {kd[c]}" for c in ("k1", "k2", "k3") if kd.get(c))
+    if not kd.get("ar_cek"):
+        ukuran = "menunggu pemindaian"
+    return {"kode": k, "nama": nama, "terpasang": (f"✅ {dis}" if dis and dis != "tidak ada" else ("— tanpa logo" if dis else "")),
+            "ukuran (lebar x tinggi px)": ukuran, "sumber dokumen": kd.get("catatan", "")}
+
+
+def update_sheet(drive, s: dict, uni, new_pngs: dict) -> None:
+    """Tulis/ perbarui spreadsheet pemilihan. new_pngs: {(kode, 'k1'): bytes} kandidat yang baru dibuat run ini."""
+    lg = s["logo"]
+    if lg.get("layout") != LAYOUT_VER:
+        lg["layout"], lg["thumb"], lg["sig"] = LAYOUT_VER, {}, {}
+    lg.setdefault("thumb", {})
+    lg.setdefault("sig", {})
+    rows = []
     for k, nama in uni:
-        kd = (s["logo"].get("kandidat") or {}).get(k) or {}
-        row = [k, nama]
+        r = row_for(s, k, nama)
+        sig = json.dumps(r, sort_keys=True, ensure_ascii=False)
+        if lg["sig"].get(k) != sig:
+            rows.append(r)
+            lg["sig"][k] = sig
+    images, kand = [], None
+    for k, _ in uni:
+        kd = (lg.get("kandidat") or {}).get(k) or {}
         for c in ("k1", "k2", "k3"):
-            row += [hl(f"{k}_{c}.png", "lihat"), kd.get(c, "")]
-        rows.append(row + ["", (s["logo"].get("disalin") or {}).get(k, ""), kd.get("catatan", "")])
-    return rows
+            if not kd.get(c) or (lg["thumb"].get(k) or {}).get(c):
+                continue
+            png = new_pngs.get((k, c))
+            if png is None:
+                kand = kand or drive.folder(KAND, parent_id=cfg.FOLDERS["logo_emiten"])
+                f = drive.find(kand, f"{k}_{c}.png")
+                png = drive.read(f["id"]) if f else None
+            if png:
+                images.append({"key": k, "column": c, "b64": thumb(png), "_c": c})
+    first = True
+    for i in range(0, max(len(images), 1), 40):                       # dikirim bertahap agar ringan
+        batch = images[i:i + 40]
+        if not batch and not first:
+            break
+        drive.sheet_upsert(cfg.FOLDERS["logo_emiten"], SHEET, "Logo", "kode", HEADER, rows if first else [],
+                           [{k: v for k, v in im.items() if k != "_c"} for im in batch], LAYOUT)
+        for im in batch:
+            lg["thumb"].setdefault(im["key"], {})[im["_c"]] = True
+        first = False
 
 
 def apply_choices(drive, s: dict) -> list[str]:
     data = drive.sheet_read(cfg.FOLDERS["logo_emiten"], SHEET, "Logo") or []
-    if len(data) < 2:
+    if len(data) < 2 or "pilih" not in data[0]:
         return []
     h = data[0]
     ki, pi = h.index("kode"), h.index("pilih")
@@ -141,7 +195,11 @@ def apply_choices(drive, s: dict) -> list[str]:
     done = []
     for r in data[1:]:
         k, p = str(r[ki]).strip().upper(), str(r[pi]).strip().lower()
-        if p not in ("k1", "k2", "k3") or (s["logo"].get("disalin") or {}).get(k) == p:
+        if p not in PILIHAN or (s["logo"].get("disalin") or {}).get(k) == p:
+            continue
+        if p == "tidak ada":
+            s["logo"].setdefault("disalin", {})[k] = p
+            done.append(f"{k} (tanpa logo)")
             continue
         f = drive.find(kand, f"{k}_{p}.png")
         if not f:
@@ -158,6 +216,7 @@ def run(scan_ar: int = 15) -> int:
     uni = universe()
     w = Writer(drive)
     kand = w.sub(cfg.FOLDERS["logo_emiten"], KAND)
+    new_pngs = {}
     # 1) salin pilihan pengguna dulu
     done = apply_choices(drive, s)
     # 2) kandidat dari annual report (bertahap, maks scan_ar emiten per run)
@@ -181,10 +240,12 @@ def run(scan_ar: int = 15) -> int:
                         dari.append(f["name"])
                 for i, (png, wd, ht) in enumerate(got, 1):
                     w.raw(kand, f"{k}_k{i}.png", png, "image/png")
+                    new_pngs[(k, f"k{i}")] = png
                     kd[f"k{i}"] = f"{wd}x{ht}" + (" (kecil)" if wd < 600 else "")
                 kd["catatan"] = ("dari " + "; ".join(dari)) if got else \
                     ("tidak ada gambar logo di dokumen" if docs else "annual report/pubex belum ada di folder Emiten")
                 kd["ar_cek"] = cfg.now_wib().date().isoformat()
+                (s["logo"].get("thumb") or {}).pop(k, None)               # kandidat baru -> gambar di sheet diperbarui
             except Exception as e:
                 kd["catatan"] = f"gagal baca annual report: {str(e)[:80]}"
                 kd["ar_cek"] = cfg.now_wib().date().isoformat()
@@ -192,11 +253,10 @@ def run(scan_ar: int = 15) -> int:
                 w.flush()
     w.flush()
     s["logo"]["at"] = cfg.now_wib().isoformat(timespec="seconds")
-    drive.sheet_write(cfg.FOLDERS["logo_emiten"], SHEET, {"Logo": sheet_rows(drive, s, uni)},
-                      keep_columns={"Logo": {"column": "pilih", "key": "kode"}})
+    update_sheet(drive, s, uni, new_pngs)
     left = sum(1 for k, _ in uni if not ((s["logo"].get("kandidat") or {}).get(k) or {}).get("ar_cek"))
     st.log_run(s, "E-logo", "ok", f"{len(done)} logo dipasang, {scanned} annual report dipindai, sisa {left}")
-    st.save(drive, s)
+    st.save(drive, s, keys=["logo"])
     monitor.update(drive, s)
     if done:
         discord.send("🖼️ **Logo dipasang**: " + ", ".join(done), "ok")

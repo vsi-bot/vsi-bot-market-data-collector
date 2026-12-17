@@ -3,9 +3,6 @@ on:
   schedule:
     - cron: "50 1 * * 1-5"     # 08.50 WIB (antrean GitHub biasanya telat 5-15 menit -> tiba sekitar 09.00)
   workflow_dispatch:
-concurrency:
-  group: collector-drive        # semua bot berbagi state.json -> jalan bergantian, tidak bentrok
-  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
