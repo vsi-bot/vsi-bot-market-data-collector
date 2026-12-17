@@ -4,7 +4,7 @@ on:
     - cron: "*/10 23,0-16 * * *"   # tiap 10 menit, 06.00-23.59 WIB
   workflow_dispatch:
 concurrency:
-  group: collector-drive        # semua bot berbagi state.json -> jalan bergantian, tidak bentrok
+  group: collector-inbox        # per bot; state.json disimpan dengan penggabungan (aman bila bot lain jalan)
   cancel-in-progress: false
 permissions:
   contents: read

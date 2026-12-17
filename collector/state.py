@@ -29,13 +29,29 @@ def load(drive) -> dict:
     s.setdefault("logo", {})
     s.setdefault("masalah", [])        # temuan validasi (dibatasi 500 terakhir)
     s.setdefault("runs", [])           # log run (dibatasi 300 terakhir)
+    s["_base"] = {"runs": len(s["runs"]), "masalah": len(s["masalah"])}
     return s
 
 
-def save(drive, s: dict):
-    s["masalah"] = s["masalah"][-500:]
-    s["runs"] = s["runs"][-300:]
-    drive.write_many([{"folder_id": _sys(drive), "name": NAME, "data": to_json(s), "mime": "application/json"}])
+def save(drive, s: dict, keys: list[str] | None = None):
+    """Simpan state. Dengan `keys`, state terbaru di Drive dibaca ulang dan hanya kunci itu (plus log baru) yang
+    ditimpa -> aman bila dua bot berjalan bersamaan (mis. JISDOR saat Inbox sedang diproses)."""
+    base = s.get("_base") or {"runs": 0, "masalah": 0}
+    if keys is not None:
+        fresh = load(drive)
+        for k in keys:
+            if k in s and k not in ("runs", "masalah"):
+                fresh[k] = s[k]
+        fresh["runs"] += s["runs"][base["runs"]:]
+        fresh["masalah"] += s["masalah"][base["masalah"]:]
+        out = fresh
+    else:
+        out = s
+    out = {k: v for k, v in out.items() if k != "_base"}
+    out["masalah"] = out["masalah"][-500:]
+    out["runs"] = out["runs"][-300:]
+    drive.write_many([{"folder_id": _sys(drive), "name": NAME, "data": to_json(out), "mime": "application/json"}])
+    s["_base"] = {"runs": len(s["runs"]), "masalah": len(s["masalah"])}
 
 
 def log_run(s: dict, bot: str, status: str, catatan: str = ""):

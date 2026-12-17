@@ -8,7 +8,7 @@ on:
         description: "Annual report yang dipindai per run"
         default: "15"
 concurrency:
-  group: collector-drive        # semua bot berbagi state.json -> jalan bergantian, tidak bentrok
+  group: collector-logo        # per bot; state.json disimpan dengan penggabungan (aman bila bot lain jalan)
   cancel-in-progress: false
 permissions:
   contents: read

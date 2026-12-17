@@ -221,3 +221,45 @@ def test_stock_summary_bundle_makes_fallback():
     ss = read_csv(drive, drive.folder(cfg.DRIVE["stock_summary"]), "ss_2026-12-10.csv")
     assert len(ss) == 320 and ss[0]["close"] == "105"
     assert len(read_csv(drive, D["harga_harian"], "saham_2026-12-10.csv")) == 320
+
+
+def test_logo_sheet_and_choice():
+    import fitz
+    from PIL import Image
+    from collector.sources import logo
+    drive = get_drive()
+    s = st.load(drive)
+    png = io.BytesIO(); Image.new("RGBA", (700, 200), (200, 0, 0, 255)).save(png, "PNG")
+    s["logo"]["kandidat"] = {"INKP": {"k1": "700x200", "ar_cek": "2026-12-17", "catatan": "dari AR"}}
+    uni = [("INKP", "Indah Kiat"), ("BBCA", "Bank Central Asia")]
+    logo.update_sheet(drive, s, uni, {("INKP", "k1"): png.getvalue()})
+    g = drive.sheet_read(cfg.FOLDERS["logo_emiten"], logo.SHEET, "Logo")
+    assert g[0] == logo.HEADER and g[1][2] == "[gambar]" and g[2][7] == "menunggu pemindaian"
+    # pengguna memilih k1 -> disalin jadi INKP.png; pilihan tetap ada setelah sheet diperbarui
+    kand = drive.folder(logo.KAND, parent_id=cfg.FOLDERS["logo_emiten"])
+    drive.write_many([{"folder_id": kand, "name": "INKP_k1.png", "data": png.getvalue()}])
+    drive.sheet_upsert(cfg.FOLDERS["logo_emiten"], logo.SHEET, "Logo", "kode", logo.HEADER, [{"kode": "INKP", "pilih": "k1"}])
+    assert logo.apply_choices(drive, s) == ["INKP (k1)"]
+    assert drive.find(cfg.FOLDERS["logo_emiten"], "INKP.png")
+    logo.update_sheet(drive, s, uni, {})
+    g = drive.sheet_read(cfg.FOLDERS["logo_emiten"], logo.SHEET, "Logo")
+    assert g[1][5] == "k1" and g[1][6] == "✅ k1"
+
+
+def test_partial_bundle_and_reconcile():
+    drive = get_drive()
+    inbox_id = drive.folder(cfg.DRIVE["inbox"])
+    full = {"total": 1, "items": [{"date": "2026-08-31", "shareCode": "INKP", "investorName": "A", "totalHoldingShares": 1, "percentage": 50}]}
+    short = {"total": 500, "items": full["items"]}
+    b = bundle([{"jenis": "investors", "tanggal": "2026-08-31", "pages": [full]},
+                {"jenis": "investors", "tanggal": "2026-09-30", "pages": [short]}], host="transparency.idx.co.id")
+    drive.write_many([{"folder_id": inbox_id, "name": "mdc_kepemilikan_tes.json.gz", "data": b}])
+    assert inbox.run() == 0
+    s = st.load(drive)
+    assert "2026-08" in s["kepemilikan"] and "2026-09" not in s["kepemilikan"]
+    assert drive.find(D["pemegang_saham"], "kepemilikan_2026-08.csv")
+    # catatan tanpa file (bug lama) dihapus saat Inbox berjalan
+    s["kepemilikan"]["2026-06"] = {"rows": 1, "tanggal_data": "2026-06-30"}
+    st.save(drive, s)
+    inbox.run()
+    assert "2026-06" not in st.load(drive)["kepemilikan"]

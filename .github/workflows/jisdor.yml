@@ -9,8 +9,14 @@ on:
         description: "Ambil ulang walau hari ini sudah tersimpan"
         type: boolean
         default: false
+      dari:
+        description: "Rentang: dari (YYYY-MM-DD), kosong = sejak 2021-01-01"
+        default: ""
+      sampai:
+        description: "Rentang: sampai (YYYY-MM-DD), kosong = hari ini"
+        default: ""
 concurrency:
-  group: collector-drive        # semua bot berbagi state.json -> jalan bergantian, tidak bentrok
+  group: collector-jisdor        # per bot; state.json disimpan dengan penggabungan (aman bila bot lain jalan)
   cancel-in-progress: false
 permissions:
   contents: read
@@ -25,8 +31,10 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m collector.sources.jisdor $PAKSA
+      - run: python -m collector.sources.jisdor $PAKSA --dari="$DARI" --sampai="$SAMPAI"
         env:
+          DARI: ${{ inputs.dari }}
+          SAMPAI: ${{ inputs.sampai }}
           PAKSA: ${{ inputs.paksa && '--force' || '' }}
           COLLECTOR_BRIDGE_URL: ${{ secrets.COLLECTOR_BRIDGE_URL }}
           COLLECTOR_BRIDGE_KEY: ${{ secrets.COLLECTOR_BRIDGE_KEY }}

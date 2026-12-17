@@ -100,22 +100,39 @@ def validate(rows: list[dict], s: dict) -> list[str]:
     return found
 
 
-def run(force: bool = False) -> int:
+def existing_rows(drive) -> list[dict]:
+    jd = drive.folder(cfg.DRIVE["subfolder_json"], parent_id=cfg.FOLDERS["kurs"], create=False)
+    f = jd and drive.find(jd, "jisdor.json")
+    if not f:
+        return []
+    import json
+    return [r for r in json.loads(drive.read(f["id"])).get("data", []) if r.get("kurs")]
+
+
+def run(force: bool = False, dari: str = "", sampai: str = "") -> int:
+    """Default: seluruh riwayat sejak jisdor_mulai. Dengan rentang (dari/sampai, YYYY-MM-DD): hanya rentang itu
+    diambil ulang lalu digabung dengan jisdor.csv yang sudah ada (tanggal lain tidak berubah)."""
     drive = get_drive()
     s = st.load(drive)
     today = cfg.now_wib().date()
-    if not force and s["jisdor"].get("last_date") == today.isoformat():
+    ranged = bool(dari or sampai)
+    if not force and not ranged and s["jisdor"].get("last_date") == today.isoformat():
         print("JISDOR hari ini sudah tersimpan; tidak ada yang dikerjakan.")
         return 0
-    start = date.fromisoformat(cfg.CFG["riwayat"]["jisdor_mulai"])
+    start = date.fromisoformat(dari or cfg.CFG["riwayat"]["jisdor_mulai"])
+    end = min(date.fromisoformat(sampai), today) if sampai else today
     try:
-        raw = fetch_xlsx(start, today)
+        raw = fetch_xlsx(start, end)
         rows = parse(raw)
-        if len(rows) < 100:
+        if ranged:
+            merged = {r["tanggal"]: r for r in existing_rows(drive)}
+            merged.update({r["tanggal"]: r for r in rows})
+            rows = [merged[k] for k in sorted(merged)]
+        if len(rows) < (1 if ranged else 100):
             raise RuntimeError(f"isi file JISDOR terlalu sedikit ({len(rows)} baris)")
     except Exception as e:
         st.log_run(s, "D-jisdor", "gagal", str(e))
-        st.save(drive, s)
+        st.save(drive, s, keys=["jisdor"])
         if cfg.now_wib().hour >= 19:                       # percobaan terakhir hari ini
             discord.send(f"⛔ **Bot D (JISDOR)** gagal mengambil data dari BI: {e}", "error")
         print(f"GAGAL: {e}")
@@ -129,13 +146,13 @@ def run(force: bool = False) -> int:
     folder = cfg.FOLDERS["kurs"]
     w.dataset(folder, "jisdor", rows, COLS, meta={"sumber": "Bank Indonesia - JISDOR", "url": C["page"],
                                                  "mulai": rows[0]["tanggal"], "sampai": rows[-1]["tanggal"]},
-              raw=raw, raw_name=f"jisdor_{today.isoformat()}.xlsx")
+              raw=raw, raw_name=f"jisdor_{start.isoformat()}_{end.isoformat()}.xlsx")
     w.flush()
     last = rows[-1]["tanggal"]
     s["jisdor"].update(last_date=last, rows=len(rows), at=cfg.now_wib().isoformat(timespec="seconds"))
     status = "lengkap" if last == today.isoformat() else "menunggu"
     st.log_run(s, "D-jisdor", status, f"{len(rows)} baris, terakhir {last}")
-    st.save(drive, s)
+    st.save(drive, s, keys=["jisdor", "masalah"])
     for m in new_issues:
         discord.send(f"⚠️ **JISDOR**: {m}", "warn")
     print(f"JISDOR: {len(rows)} baris ({rows[0]['tanggal']} s.d. {last}); status {status}")
@@ -146,4 +163,5 @@ def run(force: bool = False) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(run(force="--force" in sys.argv))
+    arg = lambda n: next((a.split("=", 1)[1] for a in sys.argv if a.startswith(f"--{n}=")), "").strip()
+    sys.exit(run(force="--force" in sys.argv, dari=arg("dari"), sampai=arg("sampai")))
