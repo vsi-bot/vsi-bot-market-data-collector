@@ -78,9 +78,21 @@ def to_rows(recs: list[dict], d: date) -> list[dict]:
     return out
 
 
+def guess_listing(start: date, end: date) -> dict[date, str]:
+    """Bila halaman daftar folder ditolak: tebak nama file dari hari kerja (yang tidak ada = libur, dilewati)."""
+    files, d = {}, end
+    while d >= start:
+        if d.weekday() < 5:
+            files[d] = f"SS{d:%y%m%d}.zip"
+        d -= timedelta(days=1)
+    return files
+
+
 def listing(http) -> dict[date, str]:
     url = f"{C['base']}/index.php?directory=.{C['folder']}"
     r = http.get(url, timeout=60)
+    if r.status_code == 403:
+        return guess_listing(date.fromisoformat(cfg.CFG["riwayat"]["harga_mulai"]), cfg.now_wib().date())
     r.raise_for_status()
     files = {}
     for m in re.finditer(r"SS(\d{2})(\d{2})(\d{2})\.zip", r.text, re.I):

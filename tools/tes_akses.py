@@ -20,11 +20,15 @@ def cek(nama, fn):
 def idxdata3():
     from collector.sources import idxdata3 as a
     s = requests.Session(); s.headers.update(UA)
+    lst = s.get(f"{cfg.CFG['bot_a']['base']}/index.php?directory=.{cfg.CFG['bot_a']['folder']}", timeout=60).status_code
     files = a.listing(s)
-    last = max(files)
-    r = s.get(f"{cfg.CFG['bot_a']['base']}{cfg.CFG['bot_a']['folder']}{files[last]}", timeout=60)
-    recs = a.read_dbf(a.unzip_dbf(r.content))
-    return f"{len(files)} file, terbaru {last} ({len(recs)} baris)"
+    for d in sorted(files, reverse=True)[:6]:
+        r = s.get(f"{cfg.CFG['bot_a']['base']}{cfg.CFG['bot_a']['folder']}{files[d]}", timeout=60)
+        if r.status_code == 200 and r.content[:2] == b"PK":
+            recs = a.read_dbf(a.unzip_dbf(r.content))
+            return f"daftar folder HTTP {lst}; file langsung OK: {files[d]} ({len(recs)} baris)"
+        last = r.status_code
+    raise RuntimeError(f"daftar folder HTTP {lst}; file zip langsung HTTP {last}")
 
 
 def bi():
