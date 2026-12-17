@@ -3,7 +3,7 @@
 Pengumpul data pasar IDX untuk folder Drive `_Sistem/Data Stock Information` (spesifikasi `kebutuhan_data_stock_information.json` v1.0).
 Repo ini hanya mengumpulkan data. Pengolahannya dilakukan oleh project lain.
 
-- **Bot A**: Stock Summary .DBF dari idxdata3 (otomatis; juga cadangan harga)
+- **Bot A**: Stock Summary .DBF dari idxdata3 (bookmarklet; juga cadangan harga)
 - **Bot B**: Ringkasan Saham/Indeks, profil emiten, dan aksi korporasi dari idx.co.id (bookmarklet)
 - **Bot C**: free float, kepemilikan ≥1%, dan notasi khusus dari transparency.idx.co.id (bookmarklet)
 - **Bot D**: JISDOR dari Bank Indonesia (otomatis)

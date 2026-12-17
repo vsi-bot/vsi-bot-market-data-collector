@@ -54,7 +54,7 @@ def tabs(s: dict) -> dict:
             ["indeks_harian", "B", "indeks_YYYY-MM-DD.csv", _last(s["indeks"]),
              "lengkap" if not missing_days(s, "indeks") else "kurang " + ", ".join(missing_days(s, "indeks")[:5]),
              f"isi mundur tersisa {backfill_left(s, 'indeks')} hari kerja"],
-            ["stock_summary (.DBF)", "A", "Stock Summary IDXData/ss_YYYY-MM-DD.csv", _last(s["stock_summary"]),
+            ["stock_summary (.DBF)", "A (bookmarklet)", "Stock Summary IDXData/ss_YYYY-MM-DD.csv", _last(s["stock_summary"]),
              "lengkap" if not missing_days(s, "stock_summary") else "kurang " + ", ".join(missing_days(s, "stock_summary")[:5]),
              f"isi mundur tersisa {backfill_left(s, 'stock_summary')} hari kerja"],
             ["profil_emiten", "B", "profil_emiten.csv", prof.get("at", "")[:10], f"{prof.get('rows', 0)} emiten",

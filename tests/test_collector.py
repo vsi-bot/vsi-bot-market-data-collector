@@ -198,3 +198,26 @@ def test_logo_from_drive_emiten():
     assert [d["name"] for d in docs] == ["INKP Annual Report 2025.pdf"]
     cands = logo.ar_candidates(drive.read(docs[0]["id"]))
     assert cands and cands[0][1] == 600 and cands[0][2] == 200          # latar putih dipotong, transparan
+
+
+def test_stock_summary_bundle_makes_fallback():
+    import base64
+    drive = get_drive()
+    inbox_id = drive.folder(cfg.DRIVE["inbox"])
+    recs = [{"STK_CODE": f"A{i:03d}"[:4].replace("0", "B"), "STK_OPEN": 100, "STK_HIGH": 110, "STK_LOW": 90,
+             "STK_CLOS": 105, "STK_VOLM": 10, "STK_AMNT": 1050, "STK_PREV": 100} for i in range(1)]
+    recs = [dict(recs[0], STK_CODE="".join(chr(65 + (i // 26 ** k) % 26) for k in range(4))) for i in range(320)]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("SS261210.DBF", make_dbf(recs))
+    b = bundle([{"jenis": "stock_summary", "tanggal": "2026-12-10", "nama": "SS261210.zip",
+                 "b64": base64.b64encode(buf.getvalue()).decode()},
+                {"jenis": "stock_summary_libur", "tanggal": "2026-12-25"}], host="idxdata3.co.id")
+    drive.write_many([{"folder_id": inbox_id, "name": "mdc_ss_tes.json.gz", "data": b}])
+    assert inbox.run() == 0
+    s = st.load(drive)
+    assert s["stock_summary"]["2026-12-10"]["status"] == "ok" and s["stock_summary"]["2026-12-25"]["status"] == "libur"
+    assert s["harga"]["2026-12-10"]["status"] == "cadangan_A"
+    ss = read_csv(drive, drive.folder(cfg.DRIVE["stock_summary"]), "ss_2026-12-10.csv")
+    assert len(ss) == 320 and ss[0]["close"] == "105"
+    assert len(read_csv(drive, D["harga_harian"], "saham_2026-12-10.csv")) == 320

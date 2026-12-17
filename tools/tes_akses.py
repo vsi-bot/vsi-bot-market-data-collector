@@ -1,4 +1,5 @@
-"""Tes akses dari runner GitHub: idxdata3 (Bot A), Bank Indonesia (Bot D), jembatan Drive. Tidak menulis data."""
+"""Tes akses dari runner GitHub: Bank Indonesia (Bot D) dan jembatan Drive. Tidak menulis data.
+(idxdata3 menolak server GitHub, HTTP 403 pada 17 Des 2026 -> Bot A lewat bookmarklet.)"""
 import sys
 
 import requests
@@ -17,16 +18,6 @@ def cek(nama, fn):
         hasil.append(f"⛔ {nama}: {e}")
 
 
-def idxdata3():
-    from collector.sources import idxdata3 as a
-    s = requests.Session(); s.headers.update(UA)
-    files = a.listing(s)
-    last = max(files)
-    r = s.get(f"{cfg.CFG['bot_a']['base']}{cfg.CFG['bot_a']['folder']}{files[last]}", timeout=60)
-    recs = a.read_dbf(a.unzip_dbf(r.content))
-    return f"{len(files)} file, terbaru {last} ({len(recs)} baris)"
-
-
 def bi():
     from collector.sources import jisdor
     from datetime import date, timedelta
@@ -41,7 +32,6 @@ def bridge():
     return f"root ok, folder baca {p.get('read_roots')}; isi root: {len(d.list(cfg.DRIVE['root_id']))} item"
 
 
-cek("idxdata3.co.id", idxdata3)
 cek("Bank Indonesia JISDOR", bi)
 cek("Jembatan Drive", bridge)
 print("\n".join(hasil))
