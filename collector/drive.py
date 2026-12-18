@@ -20,6 +20,8 @@ class BridgeDrive:
         self._folders: dict[tuple, str] = {}
 
     def _call(self, action: str, **params):
+        if "key" in params or "action" in params:      # "key" = kata sandi jembatan; jangan sampai tertimpa parameter
+            raise ValueError(f"parameter '{action}' tidak boleh bernama key/action")
         last = None
         for i in range(5):
             try:
@@ -86,7 +88,7 @@ class BridgeDrive:
 
     def sheet_upsert(self, parent_id: str, name: str, tab: str, key: str, header: list, rows: list[dict],
                      images: list[dict] | None = None, layout: dict | None = None) -> dict:
-        return self._call("sheet_upsert", parent_id=parent_id, name=name, tab=tab, key=key, header=header,
+        return self._call("sheet_upsert", parent_id=parent_id, name=name, tab=tab, key_col=key, header=header,
                           rows=rows, images=images or [], layout=layout or {})
 
 

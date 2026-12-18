@@ -292,11 +292,13 @@ const UPLOAD_ACTIONS_ = {
 // ------------------------------------------------------------------ spreadsheet per baris (dipakai Bot E)
 /**
  * sheet_upsert: perbarui baris berdasarkan kunci TANPA mengosongkan sheet (kolom isian pengguna aman).
- * r = {parent_id, name, tab, key, header:[...], rows:[{kolom: nilai}], images:[{key, column, b64}],
+ * r = {parent_id, name, tab, key_col, header:[...], rows:[{kolom: nilai}], images:[{key, column, b64}],
  *      layout:{row_height, col_widths:{kolom: px}, dropdown:{column, values:[...]}, done_column, wrap:[kolom]}}
  */
 ACTIONS_.sheet_upsert = function (r) {
   mustWrite_(r.parent_id);
+  r.key = r.key_col || r.key_column;      // kolom kunci dikirim sebagai key_col ("key" dipakai untuk kata sandi jembatan)
+  if (!r.key) throw new Error('key_col (kolom kunci) wajib diisi');
   let f = findChild_(r.parent_id, r.name), ss;
   if (f) ss = SpreadsheetApp.openById(f.id);
   else {
